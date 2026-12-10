@@ -19,10 +19,14 @@ impl OnActions<Action, (bool, Option<TaskListEvent>)> for &mut TaskListForProjec
         for action in actions {
             match action {
                 Action::Application(ApplicationAction::PasteText(text)) => {
-                    // self.selected_task += 1;
-                    // TODO: [task_title, ...task_details] = pasted_text.split("\n")
-                    self.tasks
-                        .insert(self.selected_task, EditableTask::new(text, "".to_string()));
+                    let Some(task) = EditableTask::from_text(&text) else {
+                        return (true, None);
+                    };
+                    // On an empty task (e.g. the one in a project without tasks), instead of it.
+                    match self.tasks.get_mut(self.selected_task) {
+                        Some(selected) if selected.is_blank() => *selected = task,
+                        _ => self.tasks.insert(self.selected_task, task),
+                    }
                     return (true, None);
                 }
                 Action::Navigation(navigation) => match navigation {
@@ -60,22 +64,22 @@ impl OnActions<Action, (bool, Option<TaskListEvent>)> for &mut TaskListForProjec
                     }
                     TaskAction::Copy if !self.tasks.is_empty() => {
                         let task = &self.tasks[self.selected_task];
-                        clipboard::copy(task.as_str());
+                        clipboard::copy(&task.to_text());
                     }
                     TaskAction::Cut if self.tasks.len() > 1 => {
                         let task = self.tasks.remove(self.selected_task);
-                        clipboard::copy(task.as_str());
+                        clipboard::copy(&task.to_text());
 
                         if self.selected_task >= self.tasks.len() {
                             self.selected_task -= 1;
                             return (true, Some(TaskListEvent::SelectionChanged));
                         }
                     }
+                    // The only task of the project: an empty one takes its place, since every project shows at least
+                    // one.
                     TaskAction::Cut if self.tasks.len() == 1 => {
-                        let task = self.tasks[0].take_title();
-                        clipboard::copy(task.as_str());
-
-                        // self.tasks[0].clear();
+                        let task = std::mem::replace(&mut self.tasks[0], EditableTask::empty());
+                        clipboard::copy(&task.to_text());
                         return (true, None);
                     }
                     TaskAction::MoveBackwardInsideProject if self.selected_task > 0 => {
@@ -96,7 +100,7 @@ impl OnActions<Action, (bool, Option<TaskListEvent>)> for &mut TaskListForProjec
                         }
                     }
                     TaskAction::Delete if self.tasks.len() == 1 => {
-                        self.tasks[0].clear();
+                        self.tasks[0] = EditableTask::empty();
                         return (true, None);
                     }
                     _ => {}

@@ -435,22 +435,13 @@ impl Root {
     pub fn insert_dropped_text(&mut self, to: TaskPosition, text: &str) -> bool {
         self.finish_editing();
 
-        let text = text.trim();
-        if text.is_empty() {
+        let Some(task) = EditableTask::from_text(text) else {
             return false;
-        }
-        let (title, description) = text.split_once('\n').unwrap_or((text, ""));
-
+        };
         let Some(target) = self.list_mut(to.panel) else {
             return false;
         };
-        if !target.insert_task(
-            to.status,
-            to.project,
-            to.task,
-            title.trim().to_string(),
-            description.trim().to_string(),
-        ) {
+        if !target.insert(to.status, to.project, to.task, task) {
             return false;
         }
 

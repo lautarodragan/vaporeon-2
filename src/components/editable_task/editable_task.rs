@@ -38,6 +38,27 @@ impl EditableTask {
         }
     }
 
+    /// A task from text, e.g. pasted, or dropped from another app: the first line is the title, the rest the
+    /// description. The opposite of [`EditableTask::to_text`]. None if there's no text.
+    pub fn from_text(text: &str) -> Option<Self> {
+        let text = text.trim();
+        if text.is_empty() {
+            return None;
+        }
+        let (title, description) = text.split_once('\n').unwrap_or((text, ""));
+        Some(Self::new(title.trim().to_string(), description.trim().to_string()))
+    }
+
+    /// The task as text, e.g. to copy it to the clipboard: the title, and the description (if any) after it, from the
+    /// second line on. Titles are a single line, so [`EditableTask::from_text`] gets the same task back.
+    pub fn to_text(&self) -> String {
+        if self.description.is_empty() {
+            self.title.clone()
+        } else {
+            format!("{}\n{}", self.title, self.description)
+        }
+    }
+
     /// A copy of the task, as a new task: with a new id, and not being edited.
     pub fn duplicate(&self) -> Self {
         Self::new(self.title.clone(), self.description.clone())
@@ -77,6 +98,11 @@ impl EditableTask {
         self.title.trim().is_empty()
     }
 
+    /// Neither a title nor a description: like the empty task shown in a project without tasks, which isn't saved.
+    pub fn is_blank(&self) -> bool {
+        self.is_empty() && self.description.trim().is_empty()
+    }
+
     pub fn as_str(&self) -> &str {
         self.title.as_str()
     }
@@ -93,16 +119,9 @@ impl EditableTask {
         self.description = description;
     }
 
-    pub fn take_title(&mut self) -> String {
-        std::mem::take(&mut self.title)
-    }
 
     pub fn set_title(&mut self, v: String) {
         self.title = v;
-    }
-
-    pub fn clear(&mut self) {
-        self.title.clear()
     }
 }
 
