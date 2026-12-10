@@ -142,6 +142,7 @@ impl TaskList {
     /// Inserts a task at `index` (clamped to the number of tasks) and selects it.
     /// If the project only has an empty placeholder task, that one is replaced instead.
     /// Returns false if there's no such status or project.
+    #[cfg(test)]
     pub fn insert_task(
         &mut self,
         status: usize,

@@ -119,7 +119,6 @@ impl EditableTask {
         self.description = description;
     }
 
-
     pub fn set_title(&mut self, v: String) {
         self.title = v;
     }
@@ -148,5 +147,25 @@ mod tests {
         task.on_actions(vec![Action::Text(TextAction::ConfirmEdit)]);
         assert_eq!(task.title(), "chau");
         assert!(!task.is_editing());
+    }
+
+    #[test]
+    fn as_text_the_first_line_is_the_title_and_the_rest_the_description() {
+        let task = EditableTask::new("Buy eggs".to_string(), "A dozen.\nBrown ones.".to_string());
+        assert_eq!(task.to_text(), "Buy eggs\nA dozen.\nBrown ones.");
+        let back = EditableTask::from_text(&task.to_text()).unwrap();
+        assert_eq!(
+            (back.title(), back.description()),
+            ("Buy eggs", "A dozen.\nBrown ones.")
+        );
+        assert_ne!(back.id(), task.id());
+
+        let task = EditableTask::new("Just a title".to_string(), String::new());
+        assert_eq!(task.to_text(), "Just a title");
+
+        // From other apps: surrounding whitespace, Windows line endings.
+        let task = EditableTask::from_text("  \r\n Title \r\nDescription\r\n\n").unwrap();
+        assert_eq!((task.title(), task.description()), ("Title", "Description"));
+        assert!(EditableTask::from_text(" \n ").is_none());
     }
 }

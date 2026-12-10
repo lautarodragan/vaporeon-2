@@ -822,4 +822,44 @@ mod tests {
         assert_eq!(crate::format::day_to_string(&root.to_day()), before);
         assert!(!root.is_dirty(DataFile::Day));
     }
+
+    #[test]
+    fn deleting_or_cutting_the_only_task_of_a_project_clears_its_description_too() {
+        let mut root = Root::new(Settings::default());
+        root.task_list_day
+            .insert_task(0, 0, 0, "a".to_string(), "details of a".to_string());
+        root.task_list_day.select(0, 0, 0);
+        root.on_actions(vec![Action::Task(TaskAction::Delete)]);
+        let task = root.task_list_day.selected_status().selected_task();
+        assert!(task.is_blank(), "{task:?}");
+        // Nothing left to save.
+        assert!(root.to_day().tasks.iter().all(|t| t.text.is_empty()));
+        assert_eq!(
+            crate::format::day_to_string(&root.to_day())
+                .matches("[[tasks]]")
+                .count(),
+            0
+        );
+    }
+
+    #[test]
+    fn pasting_text_with_lines_makes_a_task_with_a_description() {
+        let mut root = Root::new(Settings::default());
+        root.task_list_day.select(0, 0, 0);
+        let paste = |root: &mut Root, text: &str| {
+            root.on_actions(vec![Action::Application(ApplicationAction::PasteText(
+                text.to_string(),
+            ))]);
+        };
+
+        // On the empty task of a project without tasks: instead of it.
+        paste(&mut root, "a\ndetails of a\nmore");
+        let tasks = &root.task_list_day.status_lists()[0].tasks_by_project[0].tasks;
+        assert_eq!(tasks.len(), 1);
+        assert_eq!((tasks[0].title(), tasks[0].description()), ("a", "details of a\nmore"));
+
+        // Otherwise, before the selected task.
+        paste(&mut root, "b");
+        assert_eq!(titles(&root, 0, 0), ["b", "a"]);
+    }
 }
